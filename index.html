@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Goodyear Enterprises — Locations & Rotations</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --navy: #1F3864;
+    --navy-light: #2E4E8C;
+    --gold: #B08D57;
+    --bg: #F5F7FA;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: Georgia, 'Times New Roman', serif; background: var(--bg); }
+  #header {
+    background: var(--navy);
+    color: #fff;
+    padding: 18px 24px 14px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  #header h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 1px;
+    font-weight: 700;
+  }
+  #header p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    font-style: italic;
+    color: #D9E1EF;
+    font-family: Georgia, serif;
+  }
+  #map-wrap {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 74px);
+    min-height: 480px;
+  }
+  #map { width: 100%; height: 100%; }
+  .legend-box {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 500;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-family: Georgia, serif;
+    color: #333;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    max-width: 220px;
+  }
+  .legend-box strong { color: var(--navy); }
+  .leaflet-popup-content-wrapper {
+    border-radius: 6px;
+  }
+  .popup-title {
+    font-weight: 700;
+    color: var(--navy);
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+  .popup-address {
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .popup-label {
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 6px;
+  }
+  .popup-rotations {
+    font-size: 12.5px;
+    color: #333;
+    line-height: 1.5;
+    margin-top: 2px;
+  }
+  .popup-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #1155CC;
+  }
+  .popup-list {
+    margin: 2px 0 6px;
+    padding-left: 16px;
+    font-size: 12px;
+    color: #333;
+    line-height: 1.5;
+  }
+  .popup-list li { margin-bottom: 1px; }
+  .popup-footnote {
+    font-size: 10.5px;
+    color: #999;
+    font-style: italic;
+    margin-top: 4px;
+    border-top: 1px solid #eee;
+    padding-top: 4px;
+  }
+  .leaflet-popup-content {
+    max-height: 340px;
+    overflow-y: auto;
+    margin: 12px 14px;
+  }
+  .num-badge {
+    background: var(--navy);
+    color: #fff;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    font-family: Georgia, serif;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+  .prospective .num-badge {
+    background: var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>GOODYEAR ENTERPRISES</h1>
+  <p>Sale-Leaseback Portfolio · Rotations, Staff &amp; Equipment · Click a pin for full details · Toggle layers top-right</p>
+</div>
+
+<div id="map-wrap">
+  <div id="map"></div>
+  <div class="legend-box">
+    <strong>Legend</strong><br>
+    <span style="color:var(--navy);">●</span> Active terminal<br>
+    <span style="color:var(--gold);">●</span> Prospective site (Daleville)
+  </div>
+</div>
+
+<script>
+const locations = [
+  {
+    n: 1,
+    name: "Enterprise, AL Terminal (HQ)",
+    address: "19109 AL-134, Enterprise, AL 36330",
+    lat: 31.3216678, lng: -85.9051533,
+    rotations: "Coffee &amp; Geneva County ALEA (LD &amp; HD) · Crenshaw County (HD) · Enterprise City Rotation · New Brockton (LD &amp; HD) · Elba City (LD &amp; HD)",
+    prospective: false,
+    leadership: ["Kevin Goodyear — Owner", "Brandon W. Goodyear — COO, Operations", "Brad Castro — CFO, Admin &amp; Finance"],
+    dispatch: ["Amber White — Dispatch Manager", "Jennifer Martin — Dispatch Lead", "Jessica Vanwhy — Dispatcher", "Jennifer Nelson — Call Taker", "Atonya Albritton — Night Dispatcher"],
+    office: ["Dawn Perry — Office Manager"],
+    operators: ["Shannon White — General Manager, LD/MD/HD Operator", "Jessie Albritton — MD/LD Operator", "Nicholas Chandler — Roadside Technician", "Robert Melvin III — LD Operator", "Jonah White — Lead Mechanic", "Bobby Wise — Operator"],
+    shop: ["Clyde L. Battles Jr. — Paint &amp; Body", "Roger Miller — Paint &amp; Body"],
+    equipment: ["Matco Scanner (Enterprise)"],
+    equipmentNote: "Full fleet isn't tagged by terminal in the asset schedule — only items explicitly noted for this location are listed."
+  },
+  {
+    n: 2,
+    name: "Troy, AL Terminal",
+    address: "917 S Three Notch St, Troy, AL 36079",
+    lat: 31.7906481, lng: -85.9777475,
+    rotations: "Pike County ALEA (LD &amp; HD) · Troy City (LD &amp; HD) · Brundidge City (LD &amp; HD)",
+    prospective: false,
+    leadership: [],
+    dispatch: ["Genevieve Clabby — Night Dispatcher (based here)"],
+    office: [],
+    operators: ["Herman English — LD Operator", "William Pease — HD Operator"],
+    shop: [],
+    equipment: ["Sweeper (shared with Bonifay)", "Skid Steer Grapple (shared with Bonifay)"],
+    equipmentNote: "Full fleet isn't tagged by terminal in the asset schedule — only items explicitly noted for this location are listed."
+  },
+  {
+    n: 3,
+    name: "Dothan, AL Terminal",
+    address: "104 Loftin Rd, Dothan, AL 36303",
+    lat: 31.254705, lng: -85.3981906,
+    rotations: "Houston County ALEA (LD &amp; HD) · Dothan City Rotation (LD &amp; HD)",
+    prospective: false,
+    leadership: [],
+    dispatch: [],
+    office: [],
+    operators: ["Jason W. Varnum — HD Operator", "Kevin Howell — LD/MD/HD Operator", "Patrick Laakkonen — LD Operator"],
+    shop: [],
+    equipment: [],
+    equipmentNote: "No equipment specifically tagged to Dothan in the asset schedule."
+  },
+  {
+    n: 4,
+    name: "Bonifay, FL — Eastern Diesel",
+    address: "2005 S Waukesha St, Bonifay, FL 32425",
+    lat: 30.7701407, lng: -85.6855501,
+    rotations: "Bonifay City (LD &amp; HD) · Holmes County (LD &amp; HD) · FDOT RISC MM62-160 on I-10, proposed extension to MM42-160 on new contract",
+    prospective: false,
+    leadership: [],
+    dispatch: [],
+    office: ["Faith Kersey — Office Manager (AP, Collections, Impounds)", "Kasie MacConnell — Corporate Collections Manager"],
+    operators: ["Lee Holloway — Roadside Technician", "Timothy Benton — LD Operator", "Edward \"Lynn\" Sillavan — MD/HD/LD Operator", "Michael A. Bowen — LD Operator"],
+    shop: [],
+    equipment: ["Sweeper (shared with Troy)", "Skid Steer Grapple (shared with Troy)", "Matco Scanner (Bonifay)"],
+    equipmentNote: "Full fleet isn't tagged by terminal in the asset schedule — only items explicitly noted for this location are listed."
+  },
+  {
+    n: 5,
+    name: "Bainbridge, GA Terminal",
+    address: "619D Faceville Hwy, Bainbridge, GA 39819",
+    lat: 30.8885564, lng: -84.5823149,
+    rotations: "Georgia State Patrol — Colquitt Post (LD &amp; HD)",
+    prospective: false,
+    leadership: [],
+    dispatch: [],
+    office: [],
+    operators: ["Troy D. Lader — LD/HD Operator"],
+    shop: [],
+    equipment: [],
+    equipmentNote: "No equipment specifically tagged to Bainbridge in the asset schedule."
+  },
+  {
+    n: 6,
+    name: "Daleville, AL (prospective)",
+    address: "1061 County Rd 109, Daleville, AL 36322",
+    lat: 31.2926616, lng: -85.752352,
+    rotations: "Level Plains City (LD &amp; HD) · In progress — Dale County ALEA (LD &amp; HD)",
+    prospective: true,
+    leadership: [],
+    dispatch: [],
+    office: [],
+    operators: [],
+    shop: [],
+    equipment: [],
+    equipmentNote: "No current staff or equipment — prospective future yard site, not yet an active terminal."
+  }
+];
+
+const map = L.map('map', { zoomControl: true }).setView([31.15, -85.55], 8);
+
+const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+});
+
+const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'
+});
+
+const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: ''
+});
+
+streets.addTo(map);
+
+L.control.layers({
+  "Street Map": streets,
+  "Satellite (Earth view)": satellite
+}, null, { collapsed: false, position: 'topright' }).addTo(map);
+
+const bounds = [];
+
+locations.forEach(loc => {
+  const icon = L.divIcon({
+    className: loc.prospective ? 'prospective' : '',
+    html: '<div class="num-badge">' + loc.n + '</div>',
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14]
+  });
+
+  const gmapsUrl = 'https://www.google.com/maps/place/' + loc.lat + ',' + loc.lng + '/@' + loc.lat + ',' + loc.lng + ',300m/data=!3m1!1e3';
+
+  function section(label, items) {
+    if (!items || items.length === 0) return '';
+    return '<div class="popup-label">' + label + '</div><ul class="popup-list">' +
+      items.map(i => '<li>' + i + '</li>').join('') + '</ul>';
+  }
+
+  const staffCount = (loc.leadership.length + loc.dispatch.length + loc.office.length + loc.operators.length + loc.shop.length);
+
+  const popupHtml =
+    '<div class="popup-title">' + loc.n + '. ' + loc.name + '</div>' +
+    '<div class="popup-address">' + loc.address + '</div>' +
+    '<div class="popup-label">Rotations</div>' +
+    '<div class="popup-rotations">' + loc.rotations + '</div>' +
+    (staffCount > 0
+      ? section('Leadership', loc.leadership) + section('Dispatch', loc.dispatch) + section('Office', loc.office) + section('Operators', loc.operators) + section('Shop / Paint &amp; Body', loc.shop)
+      : '<div class="popup-label">Staff</div><div class="popup-rotations">None assigned — prospective site</div>') +
+    '<div class="popup-label">Equipment on Record</div>' +
+    (loc.equipment.length > 0
+      ? '<ul class="popup-list">' + loc.equipment.map(i => '<li>' + i + '</li>').join('') + '</ul>'
+      : '<div class="popup-rotations">None specifically tagged</div>') +
+    '<div class="popup-footnote">' + loc.equipmentNote + '</div>' +
+    '<a class="popup-link" href="' + gmapsUrl + '" target="_blank" rel="noopener">Open in Google Maps (satellite) ↗</a>';
+
+  const marker = L.marker([loc.lat, loc.lng], { icon }).addTo(map);
+  marker.bindPopup(popupHtml, { maxWidth: 300, maxHeight: 360 });
+  bounds.push([loc.lat, loc.lng]);
+});
+
+map.fitBounds(bounds, { padding: [40, 40] });
+</script>
+
+</body>
+</html>
