@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Goodyear Enterprises — Locations & Rotations</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -12,8 +13,8 @@
     --gold: #B08D57;
     --bg: #F5F7FA;
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; font-family: Georgia, 'Times New Roman', serif; background: var(--bg); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: Georgia, 'Times New Roman', serif; background: var(--bg); overscroll-behavior: none; }
   #header {
     background: var(--navy);
     color: #fff;
@@ -38,12 +39,13 @@
     position: relative;
     width: 100%;
     height: calc(100vh - 74px);
-    min-height: 480px;
+    height: calc(100dvh - 74px);
+    min-height: 380px;
   }
-  #map { width: 100%; height: 100%; }
+  #map { width: 100%; height: 100%; touch-action: pan-x pan-y; }
   .legend-box {
     position: absolute;
-    top: 12px;
+    bottom: 18px;
     left: 12px;
     z-index: 500;
     background: rgba(255,255,255,0.95);
@@ -130,20 +132,100 @@
   .prospective .num-badge {
     background: var(--gold);
   }
+  .asset-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    margin: 2px 0;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: #333;
+    background: #F5F7FA;
+    border: 1px solid #E4E8EE;
+    min-height: 30px;
+  }
+  .asset-row:hover, .asset-row:active {
+    background: #EAF0F7;
+  }
+  .asset-row-badge {
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: Georgia, serif;
+    flex-shrink: 0;
+  }
+  .asset-row-name {
+    flex: 1;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .asset-row-caret {
+    font-size: 12px;
+    color: #999;
+    padding: 4px;
+  }
+  .asset-detail {
+    display: none;
+    font-size: 12px;
+    color: #444;
+    background: #fff;
+    border: 1px solid #E4E8EE;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    padding: 6px 8px 7px;
+    margin: -2px 0 4px;
+  }
+  .asset-detail div { margin: 2px 0; }
+  .asset-detail b { color: #666; }
+  .asset-warn {
+    color: #A15C00;
+    font-style: italic;
+    margin-top: 3px;
+  }
+
+  /* ---- Mobile phone breakpoint ---- */
+  @media (max-width: 640px) {
+    #header { padding: 12px 14px 10px; }
+    #header h1 { font-size: 16px; letter-spacing: 0.5px; }
+    #header p { font-size: 10.5px; line-height: 1.35; }
+    #map-wrap { min-height: 340px; }
+    .legend-box {
+      max-width: 165px;
+      font-size: 10.5px;
+      padding: 6px 9px;
+      bottom: 10px;
+      left: 8px;
+    }
+    .num-badge { width: 30px; height: 30px; font-size: 13px; }
+    .leaflet-popup-content { max-height: 42vh; margin: 10px 12px; }
+    .leaflet-popup-content-wrapper { font-size: 13px; }
+    .popup-title { font-size: 15px; }
+    .leaflet-control-layers { font-size: 13px; }
+    .leaflet-control-layers-toggle { width: 32px !important; height: 32px !important; }
+    .leaflet-touch .leaflet-bar a { width: 32px; height: 32px; line-height: 32px; }
+  }
+  @media (max-width: 400px) {
+    .leaflet-control-layers-expanded { max-width: 150px; }
+  }
 </style>
 </head>
 <body>
 
 <div id="header">
   <h1>GOODYEAR ENTERPRISES</h1>
-  <p>Locations, Rotations, Staff &amp; Equipment · Click a pin for full details · Toggle layers top-right</p>
+  <p>Locations, Rotations, Staff, Equipment &amp; Fleet Assets · Click a pin for full details · Toggle layers top-right</p>
 </div>
 
 <div id="map-wrap">
   <div id="map"></div>
   <div class="legend-box">
     <strong>Legend</strong><br>
-    <span style="color:var(--navy);">●</span> Active terminal
+    <span style="color:var(--navy);">●</span> Terminal<br>
+    <span style="font-size:10.5px;color:#888;">Click a pin, then a unit under<br>"Equipment on Record" to expand it</span>
   </div>
 </div>
 
@@ -242,6 +324,51 @@ const locations = [
 ];
 
 const map = L.map('map', { zoomControl: true }).setView([31.15, -85.55], 8);
+const isMobile = window.innerWidth <= 640;
+if (isMobile) { map.zoomControl.setPosition('bottomright'); }
+
+// --- Fleet Assets (Goodyear Enterprises — Fleet Roster, compiled 7/8/2026) ---
+// Only units with an Asset Location on file are included here (34 of 42 active
+// units currently have one assigned). The rest will be added once locations
+// come in.
+const DUTY_COLOR = { "Light": "#3D7A9E", "Medium": "#B08D57", "Heavy": "#8C3B3B", "Equipment": "#4B6B4B" };
+
+const fleetAssets = [
+  { unit:"100/Rollback", type:"FlatBed", duty:"Light", make:"Kenworth", model:"T270", year:"2019", vin:"2NKHHM6X4KM242656", plate:"19X2114A", location:"Enterprise, AL Terminal (HQ)", driver:"Gavin Wimloth", notes:"Rollback (Jerrdan 22')" },
+  { unit:"106/Eastern Service Truck", type:"ServiceVehicle", duty:"Light", make:"\u2014", model:"\u2014", year:"\u2014", vin:"1FDNF205X6EB07401", plate:"BQ27NR", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Lee Holliway", notes:"Service truck" },
+  { unit:"108/Swamp Buggy", type:"Wrecker", duty:"Heavy", make:"Kenworth", model:"W900", year:"\u2014", vin:"2NKWLB9X3RM627934", plate:"\u2014", location:"Troy, AL Terminal", driver:"William Pease", notes:"40 Ton NRC 3-Stage Slider, 50k Lb underreach, w/ jeep" },
+  { unit:"109/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M2", year:"2021", vin:"1FVACWFC7MHMK3394", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Justin Grubb", notes:"Rollback" },
+  { unit:"110/75 Ton", type:"Rotator", duty:"Heavy", make:"Peterbilt", model:"389", year:"2020", vin:"1NPXX4TX9LD275012", plate:"1176948", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Not Dedicated", notes:"Century 1075S Rotator, no option spared, Raptor controls" },
+  { unit:"112/16 Ton", type:"Wrecker", duty:"Medium", make:"Freightliner", model:"M2", year:"2022", vin:"1FVACXFEXNHNE9415", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Jessie Albritton", notes:"Century 3112, 16 Ton wrecker, low-profile body, tunnel toolbox 156ca" },
+  { unit:"114/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M2", year:"2024", vin:"1FVACWFC4RHUW6775", plate:"\u2014", location:"Bainbridge, GA Terminal", driver:"Troy Lader" },
+  { unit:"116/Transit Van", type:"ServiceVehicle", duty:"Light", make:"Ford", model:"Transit Connect", year:"2021", vin:"NM0L57E22M1499956", plate:"19DB813", location:"Enterprise, AL Terminal (HQ)", driver:"Nick Chandler", notes:"Service truck" },
+  { unit:"121/Aeromax", type:"Wrecker", duty:"Heavy", make:"Ford", model:"L9000 Aeromax", year:"\u2014", vin:"1FTYA95D4SVA08012", plate:"1167653 AL", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"Old Walt's Aeromax" },
+  { unit:"124/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M2", year:"2022", vin:"1FVACWFC2NHNE8994", plate:"\u2014", location:"Troy, AL Terminal", driver:"William Pease", notes:"Rollback" },
+  { unit:"126/50 Ton", type:"Rotator", duty:"Heavy", make:"Peterbilt", model:"389", year:"2022", vin:"1NPXX4TX7ND830980", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned" },
+  { unit:"127/25 Ton", type:"Wrecker", duty:"Heavy", make:"Peterbilt", model:"389", year:"2023", vin:"1NPXL49X9PD886733", plate:"\u2014", location:"Dothan, AL Terminal", driver:"Jason Varnum", notes:"25 Ton, 5130 coach wheel lift" },
+  { unit:"132/Heavy", type:"Wrecker", duty:"Heavy", make:"Kenworth", model:"T800", year:"\u2014", vin:"1NKDLU0X0YJ847635", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"NRC 45 Ton 3-Stage Slider, 50k Lb underreach" },
+  { unit:"134/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M2", year:"2024", vin:"1FVACWFC6RHVA9833", plate:"\u2014", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Michael Bowen", notes:"Rollback \u2013 financed, Eastern Diesel" },
+  { unit:"140/16 Ton", type:"Wrecker", duty:"Medium", make:"Freightliner", model:"FL-112", year:"\u2014", vin:"1FVABFAN81HJ43376", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned", notes:"Truck 140, 16 Ton" },
+  { unit:"141/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M2 Plus", year:"2025", vin:"1FVACWFC2SHVS2668", plate:"\u2014", location:"Dothan, AL Terminal", driver:"Kevin Howell", notes:"Rollback" },
+  { unit:"146/12 Ton", type:"Wrecker", duty:"Medium", make:"Freightliner", model:"M2 106 Plus", year:"2025", vin:"1FVACWFC0SHVM3275", plate:"1215325", location:"Enterprise, AL Terminal (HQ)", driver:"Bobby Wise", notes:"Century 12 Ton Chevron 408 wrecker" },
+  { unit:"147/Rollback", type:"FlatBed", duty:"Light", make:"Freightliner", model:"M-2", year:"2024", vin:"3ALACWFC1SDVZ5584", plate:"E8689A", location:"Troy, AL Terminal", driver:"Herman Doug English", notes:"Rollback" },
+  { unit:"150/F-450 Service Truck", type:"ServiceVehicle", duty:"Light", make:"\u2014", model:"\u2014", year:"\u2014", vin:"No VIN on file", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned" },
+  { unit:"30/Kw Bobtail", type:"Tractor", duty:"Heavy", make:"Kenworth", model:"T600", year:"\u2014", vin:"1XKADB9X93J894314", plate:"19A1Y5D", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Unassigned", notes:"Sleeper tractor \u2013 used as collateral on NRC TB30", warn:"VIN corrected from 1XKADR9X5PS581737 (which duplicated Unit 93) to 1XKADB9X93J894314, matched via the asset schedule's \"Sleeper tractor \u2013 collateral on NRC TB30\" entry, which fits this unit's type far better than Unit 93's. Recommend confirming against title/registration before finalizing." },
+  { unit:"370/Big Papa", type:"Rotator", duty:"Heavy", make:"Kenworth", model:"W900", year:"2025", vin:"1NKWX4TXXSR181076", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Kevin Goodyear" },
+  { unit:"54/Heavy Wrecker", type:"Wrecker", duty:"Heavy", make:"Peterbilt", model:"377", year:"\u2014", vin:"1XPCDB9X9LD298184", plate:"1121696", location:"Bainbridge, GA Terminal", driver:"Troy Lader", notes:"54 Georgia heavy truck" },
+  { unit:"57/Heavy Wrecker", type:"Wrecker", duty:"Heavy", make:"Peterbilt", model:"379", year:"\u2014", vin:"1XP5D69X8XN478630", plate:"1157030", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Lynn Sullivan", notes:"NRC 35 Ton 2-Stage Slider, 50k Lb underreach, w/ jeep" },
+  { unit:"9055XL", type:"Wrecker", duty:"Heavy", make:"Kenworth", model:"W900", year:"2026", vin:"1NKWX4TX7TR220563", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"VIN, make/model, and year filled in from the asset schedule (matched by unit name) \u2013 fleet roster had this logged with no VIN on file." },
+  { unit:"93", type:"Tractor", duty:"Heavy", make:"Kenworth", model:"Construction", year:"\u2014", vin:"1XKADR9X5PS581737", plate:"19X5033A", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned", notes:"VIN previously duplicated Unit 30/Kw Bobtail; resolved by correcting Unit 30's VIN via asset schedule cross-reference (7/8/2026)." },
+  { unit:"99/Rollback", type:"FlatBed", duty:"Light", make:"Kenworth", model:"T270", year:"2019", vin:"2NKHHM6X2KM242655", plate:"19X2113A", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Unassigned", notes:"Rollback (Jerrdan 22')" },
+  { unit:"E10/Telehandler", type:"Other", duty:"Equipment", make:"Gehl", model:"DL44", year:"2001", vin:"DL44LJC0925712", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned", notes:"Telehandler (forklift)" },
+  { unit:"E11/Eastern Skid Steer", type:"Other", duty:"Equipment", make:"Takeuchi", model:"TL12", year:"\u2014", vin:"201202569", plate:"\u2014", location:"Bonifay, FL \u2014 Eastern Diesel", driver:"Unassigned", notes:"Skid steer" },
+  { unit:"E12/Excavator", type:"Other", duty:"Equipment", make:"Takeuchi", model:"TB285", year:"2019", vin:"185000655", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned" },
+  { unit:"E14/Enterprise Skid Steer", type:"Other", duty:"Equipment", make:"Bobcat", model:"T-870", year:"2021", vin:"B47C15966", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Unassigned" },
+  { unit:"E18/Troy Skid Steer", type:"Other", duty:"Equipment", make:"Takeuchi", model:"TL12", year:"2015", vin:"201201521", plate:"\u2014", location:"Troy, AL Terminal", driver:"Not Dedicated", notes:"Skid steer. VIN filled in from the asset schedule (matched by make/model/year) \u2013 fleet roster had this logged with no VIN on file." },
+  { unit:"TR44/RGN (Bus Trailer)", type:"Trailer", duty:"Equipment", make:"Trail Eze", model:"TE 100 DGBUS", year:"2021", vin:"1DADLD036MM023114", plate:"19ADY17", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"Bus trailer" },
+  { unit:"TR46/Landoll Double Axle Trailer", type:"Trailer", duty:"Equipment", make:"Trail Eze", model:"TE 801", year:"2021", vin:"1DASFC029MP023221", plate:"19A0Y16", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"Landoll" },
+  { unit:"TR48/Landoll Triple Axle Trailer", type:"Trailer", duty:"Equipment", make:"Trail Eze", model:"TE1101", year:"2025", vin:"1DASFC030SP024375", plate:"\u2014", location:"Enterprise, AL Terminal (HQ)", driver:"Not Dedicated", notes:"Landoll, 3 axle. VIN, model, and year filled in from the asset schedule \u2013 fleet roster had no VIN on file and listed year as 2024." },
+];
 
 const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -263,7 +390,21 @@ streets.addTo(map);
 L.control.layers({
   "Street Map": streets,
   "Satellite (Earth view)": satellite
-}, null, { collapsed: false, position: 'topright' }).addTo(map);
+}, null, { collapsed: isMobile, position: 'topright' }).addTo(map);
+
+// Group fleet units by their assigned terminal, keyed to match `locations[].name`
+const assetsByLocation = {};
+fleetAssets.forEach(a => {
+  if (!assetsByLocation[a.location]) assetsByLocation[a.location] = [];
+  assetsByLocation[a.location].push(a);
+});
+
+// Expand/collapse a unit's detail block inside a popup
+window.toggleAssetDetail = function(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+};
 
 const bounds = [];
 
@@ -286,6 +427,30 @@ locations.forEach(loc => {
 
   const staffCount = (loc.leadership.length + loc.dispatch.length + loc.office.length + loc.operators.length + loc.shop.length);
 
+  // Fleet units assigned to this location, rendered as expandable rows
+  const units = assetsByLocation[loc.name] || [];
+  const unitsHtml = units.map((a, i) => {
+    const detailId = 'asset-' + loc.n + '-' + i;
+    const color = DUTY_COLOR[a.duty] || '#555';
+    return (
+      '<div class="asset-row" onclick="toggleAssetDetail(\'' + detailId + '\')">' +
+        '<span class="asset-row-badge" style="background:' + color + ';">' + a.duty + '</span>' +
+        '<span class="asset-row-name">Unit ' + a.unit + '</span>' +
+        '<span class="asset-row-caret">\u25BE</span>' +
+      '</div>' +
+      '<div class="asset-detail" id="' + detailId + '">' +
+        '<div><b>Type:</b> ' + a.type + ' (' + a.duty + ' duty)</div>' +
+        '<div><b>Make / Model:</b> ' + a.make + ' ' + a.model + '</div>' +
+        '<div><b>Year:</b> ' + a.year + '</div>' +
+        '<div><b>VIN:</b> ' + a.vin + '</div>' +
+        '<div><b>Plate:</b> ' + a.plate + '</div>' +
+        (a.notes ? '<div><b>Notes:</b> ' + a.notes + '</div>' : '') +
+        '<div><b>Driver Assigned:</b> ' + a.driver + '</div>' +
+        (a.warn ? '<div class="asset-warn">\u26A0 ' + a.warn + '</div>' : '') +
+      '</div>'
+    );
+  }).join('');
+
   const popupHtml =
     '<div class="popup-title">' + loc.n + '. ' + loc.name + '</div>' +
     '<div class="popup-address">' + loc.address + '</div>' +
@@ -293,16 +458,19 @@ locations.forEach(loc => {
     '<div class="popup-rotations">' + loc.rotations + '</div>' +
     (staffCount > 0
       ? section('Leadership', loc.leadership) + section('Dispatch', loc.dispatch) + section('Office', loc.office) + section('Operators', loc.operators) + section('Shop / Paint &amp; Body', loc.shop)
-      : '<div class="popup-label">Staff</div><div class="popup-rotations">None assigned — prospective site</div>') +
+      : '<div class="popup-label">Staff</div><div class="popup-rotations">Not yet in the roster</div>') +
     '<div class="popup-label">Equipment on Record</div>' +
     (loc.equipment.length > 0
       ? '<ul class="popup-list">' + loc.equipment.map(i => '<li>' + i + '</li>').join('') + '</ul>'
-      : '<div class="popup-rotations">None specifically tagged</div>') +
-    '<div class="popup-footnote">' + loc.equipmentNote + '</div>' +
+      : '') +
+    (units.length > 0
+      ? unitsHtml
+      : (loc.equipment.length === 0 ? '<div class="popup-rotations">None specifically tagged</div>' : '')) +
+    '<div class="popup-footnote">' + loc.equipmentNote + (units.length > 0 ? ' Fleet units below are from the compiled fleet roster (7/8/2026); only units with a known Asset Location are shown.' : '') + '</div>' +
     '<a class="popup-link" href="' + gmapsUrl + '" target="_blank" rel="noopener">Open in Google Maps (satellite) ↗</a>';
 
   const marker = L.marker([loc.lat, loc.lng], { icon }).addTo(map);
-  marker.bindPopup(popupHtml, { maxWidth: 300, maxHeight: 360 });
+  marker.bindPopup(popupHtml, { minWidth: isMobile ? Math.min(280, window.innerWidth - 40) : 260, maxWidth: isMobile ? window.innerWidth - 30 : 320, maxHeight: isMobile ? undefined : 420, autoPanPadding: [16, 16] });
   bounds.push([loc.lat, loc.lng]);
 });
 
